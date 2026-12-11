@@ -1,0 +1,413 @@
+<!doctype html>
+<html lang="es">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#212529" />
+  <title>Panel Gerente - POS Joyería</title>
+  <link rel="manifest" href="../manifest.json" />
+  <link rel="icon" href="../icon.svg" type="image/svg+xml" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+</head>
+
+<body class="bg-light" data-rol-requerido="gerente">
+  <nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+    <div class="container">
+      <span class="navbar-brand">POS Joyería <span id="nav-negocio" class="small text-secondary"></span></span>
+      <div class="d-flex align-items-center gap-2">
+        <button id="btn-install-pwa" type="button" class="btn btn-outline-warning btn-sm d-none">
+          Instalar App
+        </button>
+        <div id="nav-user-area" class="d-flex align-items-center gap-2 text-white">
+          <span id="nav-user-name" class="small"></span>
+          <span id="nav-user-role" class="badge text-bg-secondary"></span>
+          <button id="btn-logout" type="button" class="btn btn-outline-light btn-sm">Salir</button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <main class="container mb-5">
+    <div id="alert-box" class="alert d-none" role="alert"></div>
+
+    <div class="d-flex justify-content-between align-items-center mb-2 small text-muted">
+      <span>Suscripción: <strong id="lbl-suscripcion"></strong></span>
+    </div>
+
+    <ul class="nav nav-tabs mb-3" id="main-tabs">
+      <li class="nav-item">
+        <button class="nav-link active" data-section="pos" type="button">Cobrar (POS)</button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" data-section="inventario" type="button">Inventario</button>
+      </li>
+      <li class="nav-item">
+        <button class="nav-link" data-section="ventas" type="button">Ventas y Corte</button>
+      </li>
+    </ul>
+
+    <!-- SECCIÓN: COBRAR (POS) -->
+    <div id="section-pos" class="app-section">
+      <div class="row g-3">
+        <div class="col-lg-7">
+          <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span>Piezas disponibles</span>
+              <span class="small text-muted" id="pos-count"></span>
+            </div>
+            <div class="card-body">
+              <div class="mb-3">
+                <input type="text" id="pos-search" class="form-control form-control-sm"
+                  placeholder="Buscar por SKU, nombre o material..." />
+              </div>
+              <div class="table-responsive">
+                <table class="table table-hover table-sm align-middle">
+                  <thead class="table-light">
+                    <tr>
+                      <th>SKU</th>
+                      <th>Pieza</th>
+                      <th>Material</th>
+                      <th class="text-end">Precio</th>
+                      <th class="text-center">Stock</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="pos-products-body" class="table-group-divider"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="card mb-3">
+            <div class="card-header">Cobro</div>
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="table table-sm table-bordered align-middle">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Pieza</th>
+                      <th class="text-center">Cant.</th>
+                      <th class="text-end">Subtotal</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="cart-body" class="table-group-divider"></tbody>
+                </table>
+              </div>
+
+              <div class="row g-2 mb-2">
+                <div class="col-6">
+                  <label for="venta-cliente" class="form-label form-label-sm">Cliente</label>
+                  <input type="text" id="venta-cliente" class="form-control form-control-sm" placeholder="Opcional" />
+                </div>
+                <div class="col-6">
+                  <label for="venta-metodo" class="form-label form-label-sm">Método de pago</label>
+                  <select id="venta-metodo" class="form-select form-select-sm">
+                    <option value="Efectivo">Efectivo</option>
+                    <option value="Tarjeta">Tarjeta</option>
+                    <option value="Transferencia">Transferencia</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="mb-2" id="efectivo-group">
+                <label for="venta-pago" class="form-label form-label-sm">Efectivo recibido ($)</label>
+                <input type="number" id="venta-pago" class="form-control form-control-sm" min="0" step="0.01"
+                  value="0" />
+              </div>
+
+              <table class="table table-sm mb-3">
+                <tbody>
+                  <tr>
+                    <th>Total a cobrar:</th>
+                    <td class="text-end fw-bold fs-5" id="lbl-total">$0.00</td>
+                  </tr>
+                  <tr>
+                    <th>Cambio:</th>
+                    <td class="text-end" id="lbl-cambio">$0.00</td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <div class="d-flex gap-2">
+                <button id="btn-vaciar" type="button" class="btn btn-outline-secondary btn-sm">Vaciar</button>
+                <button id="btn-cobrar" type="button" class="btn btn-success w-100">Cobrar Venta</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="ticket-card" class="card d-none">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span>Último Comprobante</span>
+              <button type="button" class="btn btn-outline-dark btn-sm" onclick="window.print()">Imprimir</button>
+            </div>
+            <div class="card-body small" id="ticket-content"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECCIÓN: INVENTARIO (EDITABLE PARA ADMIN Y GERENTE) -->
+    <div id="section-inventario" class="app-section d-none">
+      <div class="row g-3">
+        <div class="col-lg-4">
+          <div class="card">
+            <div class="card-header" id="prod-form-title">Nueva Pieza</div>
+            <div class="card-body">
+              <form id="prod-form">
+                <input type="hidden" id="prod-id" />
+                <div class="mb-2">
+                  <label for="prod-sku" class="form-label form-label-sm">SKU</label>
+                  <input type="text" id="prod-sku" class="form-control form-control-sm" placeholder="Ej. JOY-001"
+                    required />
+                </div>
+                <div class="mb-2">
+                  <label for="prod-nombre" class="form-label form-label-sm">Nombre de la pieza</label>
+                  <input type="text" id="prod-nombre" class="form-control form-control-sm" required />
+                </div>
+                <div class="row g-2 mb-2">
+                  <div class="col-6">
+                    <label for="prod-categoria" class="form-label form-label-sm">Categoría</label>
+                    <select id="prod-categoria" class="form-select form-select-sm" required>
+                      <option value="Anillos">Anillos</option>
+                      <option value="Collares">Collares</option>
+                      <option value="Pulseras">Pulseras</option>
+                      <option value="Aretes">Aretes</option>
+                      <option value="Relojes">Relojes</option>
+                    </select>
+                  </div>
+                  <div class="col-6">
+                    <label for="prod-material" class="form-label form-label-sm">Material</label>
+                    <input type="text" id="prod-material" class="form-control form-control-sm"
+                      placeholder="Oro 14k / Plata .925" required />
+                  </div>
+                </div>
+                <div class="row g-2 mb-2">
+                  <div class="col-4">
+                    <label for="prod-peso" class="form-label form-label-sm">Peso (g)</label>
+                    <input type="number" id="prod-peso" class="form-control form-control-sm" min="0" step="0.01"
+                      value="0" required />
+                  </div>
+                  <div class="col-4">
+                    <label for="prod-precio" class="form-label form-label-sm">Precio</label>
+                    <input type="number" id="prod-precio" class="form-control form-control-sm" min="0" step="0.01"
+                      required />
+                  </div>
+                  <div class="col-4">
+                    <label for="prod-stock" class="form-label form-label-sm">Stock</label>
+                    <input type="number" id="prod-stock" class="form-control form-control-sm" min="0" required />
+                  </div>
+                </div>
+                <div class="row g-2 mb-2">
+                  <div class="col-6">
+                    <label for="prod-minimo" class="form-label form-label-sm">Stock mínimo</label>
+                    <input type="number" id="prod-minimo" class="form-control form-control-sm" min="0" value="2"
+                      required />
+                  </div>
+                  <div class="col-6">
+                    <label for="prod-estado" class="form-label form-label-sm">Estado</label>
+                    <select id="prod-estado" class="form-select form-select-sm" required>
+                      <option value="true">Disponible</option>
+                      <option value="false">Baja</option>
+                    </select>
+                  </div>
+                </div>
+                <div class="d-flex gap-2 mt-3">
+                  <button type="submit" class="btn btn-primary btn-sm">Guardar</button>
+                  <button type="button" id="btn-prod-cancel" class="btn btn-secondary btn-sm d-none">Cancelar</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-8">
+          <div class="card">
+            <div class="card-header">Inventario de Joyería</div>
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="table table-striped table-hover table-bordered align-middle">
+                  <thead class="table-dark">
+                    <tr>
+                      <th>SKU</th>
+                      <th>Pieza</th>
+                      <th>Categoría</th>
+                      <th>Material</th>
+                      <th class="text-end">Peso</th>
+                      <th class="text-end">Precio</th>
+                      <th class="text-center">Stock</th>
+                      <th>Estado</th>
+                      <th>Acciones</th>
+                    </tr>
+                  </thead>
+                  <tbody id="inv-body" class="table-group-divider"></tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SECCIÓN: VENTAS Y CORTE DE CAJA (ADMIN / GERENTE) -->
+    <div id="section-ventas" class="app-section d-none">
+      <div class="row g-3">
+        <div class="col-lg-7">
+          <div class="card">
+            <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+              <span>Historial de Ventas</span>
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <select id="ventas-filtro-metodo" class="form-select form-select-sm" style="width: auto;">
+                  <option value="todos">Todos los pagos</option>
+                  <option value="Efectivo">Efectivo</option>
+                  <option value="Tarjeta">Tarjeta</option>
+                  <option value="Transferencia">Transferencia</option>
+                </select>
+                <select id="ventas-filtro-cajero" class="form-select form-select-sm" style="width: auto;">
+                  <option value="todos">Todos los usuarios</option>
+                </select>
+                <input type="date" id="ventas-fecha" class="form-control form-control-sm" style="width: auto;" />
+                <button id="btn-ventas-hoy" type="button" class="btn btn-outline-primary btn-sm">Hoy</button>
+                <button id="btn-ventas-todas" type="button" class="btn btn-outline-secondary btn-sm">Ver todo</button>
+                <button id="btn-ventas-refresh" type="button" class="btn btn-outline-dark btn-sm">Actualizar</button>
+              </div>
+            </div>
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="table table-striped table-hover table-sm align-middle">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Folio</th>
+                      <th>Fecha y Hora</th>
+                      <th>Cajero</th>
+                      <th>Cliente</th>
+                      <th>Método</th>
+                      <th class="text-end">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody id="ventas-body" class="table-group-divider"></tbody>
+                  <tfoot id="ventas-foot"></tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="col-lg-5">
+          <div class="card border-primary mb-3">
+            <div class="card-header text-bg-primary d-flex justify-content-between align-items-center">
+              <span>Corte de Caja (<span id="corte-lbl-fecha"></span>)</span>
+              <span id="corte-estado-badge" class="badge text-bg-light text-dark">Caja Cuadrada</span>
+            </div>
+            <div class="card-body">
+              <div class="row g-2 mb-3 text-center">
+                <div class="col-6">
+                  <div class="border rounded p-2 bg-light">
+                    <div class="small text-muted">Total Vendido</div>
+                    <div class="fw-bold fs-6 text-dark" id="corte-total-ventas">$0.00</div>
+                    <div class="small text-muted" id="corte-cant-ventas">0 ventas</div>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="border rounded p-2 bg-light">
+                    <div class="small text-muted">Ventas en Efectivo</div>
+                    <div class="fw-bold fs-6 text-success" id="corte-efectivo">$0.00</div>
+                    <div class="small text-muted">Entra a cajón</div>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="border rounded p-2 bg-light">
+                    <div class="small text-muted">Ventas Tarjeta</div>
+                    <div class="fw-bold" id="corte-tarjeta">$0.00</div>
+                  </div>
+                </div>
+                <div class="col-6">
+                  <div class="border rounded p-2 bg-light">
+                    <div class="small text-muted">Transferencias</div>
+                    <div class="fw-bold" id="corte-transferencia">$0.00</div>
+                  </div>
+                </div>
+              </div>
+
+              <form id="corte-form">
+                <div class="mb-2">
+                  <label for="corte-fondo" class="form-label form-label-sm">
+                    Fondo inicial / cambio en caja ($)
+                  </label>
+                  <input type="number" id="corte-fondo" class="form-control form-control-sm" min="0" step="0.01"
+                    value="0" />
+                </div>
+
+                <div class="alert alert-secondary py-2 px-3 d-flex justify-content-between align-items-center mb-2">
+                  <span class="small fw-bold">Debe haber en caja (Efectivo):</span>
+                  <span class="fs-5 fw-bold text-dark" id="corte-esperado">$0.00</span>
+                </div>
+
+                <div class="mb-2">
+                  <label for="corte-contado" class="form-label form-label-sm">
+                    Efectivo físico contado en caja ($)
+                  </label>
+                  <input type="number" id="corte-contado" class="form-control form-control-sm" min="0" step="0.01"
+                    value="0" required />
+                </div>
+
+                <div class="d-flex justify-content-between align-items-center border rounded p-2 mb-2 bg-light">
+                  <span class="small fw-bold">Diferencia (Contado - Esperado):</span>
+                  <span id="corte-diferencia" class="fw-bold text-success">$0.00</span>
+                </div>
+
+                <div class="mb-3">
+                  <label for="corte-obs" class="form-label form-label-sm">Observaciones del corte</label>
+                  <input type="text" id="corte-obs" class="form-control form-control-sm"
+                    placeholder="Opcional (ej. retiro de efectivo, billetes, etc.)" />
+                </div>
+
+                <button type="submit" class="btn btn-primary btn-sm w-100">
+                  Realizar Corte de Caja
+                </button>
+              </form>
+            </div>
+          </div>
+
+          <div id="corte-ticket-card" class="card d-none mb-3">
+            <div class="card-header d-flex justify-content-between align-items-center">
+              <span>Comprobante de Corte</span>
+              <button type="button" class="btn btn-outline-dark btn-sm" onclick="window.print()">Imprimir Corte</button>
+            </div>
+            <div class="card-body small" id="corte-ticket-content"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card mt-3">
+        <div class="card-header">Cortes de Caja Realizados en la Fecha</div>
+        <div class="card-body">
+          <div class="table-responsive">
+            <table class="table table-sm table-bordered align-middle">
+              <thead class="table-light">
+                <tr>
+                  <th>Hora</th>
+                  <th>Responsable</th>
+                  <th class="text-end">Total Ventas</th>
+                  <th class="text-end">Debía Haber</th>
+                  <th class="text-end">Contado</th>
+                  <th class="text-end">Estado</th>
+                  <th>Observaciones</th>
+                </tr>
+              </thead>
+              <tbody id="cortes-historial-body" class="table-group-divider"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script type="module" src="./js/panel-joyeria.js"></script>
+</body>
+
+</html>
